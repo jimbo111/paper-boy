@@ -45,3 +45,31 @@ test('makeProvider is the shared shape behind the presets', () => {
   assert.equal(p.name, 'x');
   assert.equal(p.defaultModel, 'mm');
 });
+
+for (const [name, base, model, cap] of [
+  ['cheaper-inference', 'https://api.cheaperinference.com/v1', 'gpt-5.4-mini', 'max_completion_tokens'],
+  ['freeai', 'https://www.freeai.com/api/v1', 'auto/chat:free', 'max_tokens'],
+]) {
+  test(`${name} builds a JSON enrichment request and preserves truncation signals`, () => {
+    const provider = getProvider(name);
+    const r = provider.buildRequest({
+      model: provider.defaultModel, apiKey: 'k', prompt: 'p', schema: { type: 'object' }, maxTokens: 1234,
+    });
+    assert.equal(r.url, `${base}/chat/completions`);
+    assert.equal(r.headers.authorization, 'Bearer k');
+    assert.equal(r.body.model, model);
+    assert.equal(r.body[cap], 1234);
+    assert.deepEqual(r.body.response_format, { type: 'json_object' });
+    const parsed = provider.parseResponse({ choices: [{ finish_reason: 'length', message: { content: '{' } }] });
+    assert.equal(parsed.stopReason, 'length');
+  });
+}
+
+test('fixed gateway presets reject conflicting endpoints even when used directly', () => {
+  const baseUrl = 'https://other.example/v1';
+  for (const name of ['cheaper-inference', 'freeai']) {
+    assert.throws(() => getProvider(name, { baseUrl }), /--base-url/);
+    assert.throws(() => getProvider(name).buildRequest({ baseUrl, apiKey: 'k' }), /--base-url/);
+  }
+  assert.equal(openai.buildRequest({ baseUrl, apiKey: 'k' }).url, baseUrl + '/chat/completions');
+});
