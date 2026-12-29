@@ -65,3 +65,63 @@ test('PAPER_BOY_CONFIG overrides the config path', () => {
   resolveConfig({ ...base, env: { PAPER_BOY_CONFIG: '/custom/c.json' }, readFile: (p) => { seen = p; return '{}'; }, flags: {} });
   assert.equal(seen, '/custom/c.json');
 });
+
+test('gateway keys are isolated and do not change the default provider', () => {
+  const env = { CHEAPER_INFERENCE_API_KEY: 'ci-key', FREEAI_API_KEY: 'free-key', OPENAI_API_KEY: 'openai-key' };
+  const choose = (provider, vars = env) => resolveConfig({ ...base, env: vars, flags: { provider } });
+  assert.equal(choose('cheaper-inference').apiKey, 'ci-key');
+  assert.equal(choose('freeai').apiKey, 'free-key');
+  assert.equal(choose('freeai', { CHEAPER_INFERENCE_API_KEY: 'ci-key' }).apiKey, undefined);
+  assert.equal(choose('cheaper-inference', { FREEAI_API_KEY: 'free-key' }).apiKey, undefined);
+  assert.equal(choose().provider, 'anthropic');
+  assert.equal(choose().apiKey, undefined);
+});
+
+for (const [provider, key, baseUrl] of [
+  ['cheaper-inference', 'CHEAPER_INFERENCE_API_KEY', 'https://api.cheaperinference.com/v1'],
+  ['freeai', 'FREEAI_API_KEY', 'https://www.freeai.com/api/v1'],
+]) {
+  const readFile = () => JSON.stringify({
+    provider: 'openai-compat', apiKey: 'saved', model: 'local', baseUrl: 'https://old.example/v1',
+  });
+
+  test(`${provider} ignores credentials, models and URLs from other providers`, () => {
+    const env = {
+      PAPER_BOY_PROVIDER: 'openai', PAPER_BOY_MODEL: 'other', PAPER_BOY_API_KEY: 'shared',
+      PAPER_BOY_BASE_URL: 'https://proxy.example/v1',
+    };
+    const flags = { provider };
+    const cfg = resolveConfig({ ...base, readFile, env, flags });
+    assert.equal(cfg.apiKey, undefined);
+    assert.equal(cfg.baseUrl, baseUrl);
+    assert.equal(cfg.model, undefined);
+    const fromEnv = resolveConfig({ ...base, readFile, env: { PAPER_BOY_PROVIDER: provider, [key]: 'own' } });
+    assert.equal(fromEnv.apiKey, 'own');
+    assert.equal(fromEnv.baseUrl, baseUrl);
+    assert.equal(fromEnv.model, undefined);
+  });
+
+  test(`${provider} accepts matching models and explicit keys but rejects a conflicting URL`, () => {
+    const env = { PAPER_BOY_PROVIDER: provider, PAPER_BOY_MODEL: 'mine', [key]: 'own' };
+    const flags = { apiKey: 'explicit', baseUrl: baseUrl + '/' };
+    const cfg = resolveConfig({ ...base, readFile, env, flags });
+    assert.equal(cfg.apiKey, 'explicit');
+    assert.equal(cfg.model, 'mine');
+    assert.equal(cfg.baseUrl, baseUrl);
+    assert.throws(() => resolveConfig({
+      ...base, env, flags: { baseUrl: 'https://proxy.example/v1' },
+    }), /--base-url/);
+    const saved = () => JSON.stringify({ provider, model: 'matching', apiKey: 'saved' });
+    const fromFile = resolveConfig({ ...base, readFile: saved, env: {} });
+    assert.equal(fromFile.model, 'matching');
+    assert.equal(fromFile.apiKey, undefined);
+  });
+}
+
+test('existing providers keep shared credentials and custom endpoints', () => {
+  const env = { PAPER_BOY_API_KEY: 'shared', PAPER_BOY_BASE_URL: 'https://proxy.example/v1', PAPER_BOY_MODEL: 'm' };
+  const cfg = resolveConfig({ ...base, env, flags: { provider: 'openai' } });
+  assert.equal(cfg.apiKey, 'shared');
+  assert.equal(cfg.baseUrl, 'https://proxy.example/v1');
+  assert.equal(cfg.model, 'm');
+});

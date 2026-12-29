@@ -126,10 +126,12 @@ node bin/enrich.mjs --in run/papers.raw.json --out run/papers.enriched.json
 node bin/render.mjs --in run/papers.enriched.json
 ```
 
-- **Providers:** `--provider anthropic|openai|deepseek|openai-compat` (default `anthropic`).
+- **Providers:** `--provider anthropic|openai|deepseek|cheaper-inference|freeai|openai-compat` (default `anthropic`).
   `openai-compat` takes a `--base-url` for Groq / Together / Ollama / vLLM / Gemini-compat.
-- **Keys:** provider env var (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `DEEPSEEK_API_KEY`),
-  or `PAPER_BOY_API_KEY`, or `--api-key`, or `~/.config/paper-boy/config.json`.
+- **Keys:** provider env var (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `DEEPSEEK_API_KEY`,
+  `CHEAPER_INFERENCE_API_KEY`, `FREEAI_API_KEY`),
+  or `--api-key`. The fixed endpoints `cheaper-inference` and `freeai` accept only those two options.
+  Other providers also accept `PAPER_BOY_API_KEY` or `~/.config/paper-boy/config.json`.
 - **Precedence:** flag > env var > config file > default.
 - **Deep-dive ladder:** ar5iv HTML → arXiv HTML → abstract-only (flagged, never fabricated).
 - **Optional `--related N`:** expand each must-read's most-cited references via the

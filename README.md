@@ -131,7 +131,20 @@ node bin/render.mjs --in run/papers.enriched.json
 | Anthropic (Claude) | `anthropic` | `ANTHROPIC_API_KEY` | `claude-opus-5` |
 | OpenAI (GPT) | `openai` | `OPENAI_API_KEY` | `gpt-4o` |
 | DeepSeek | `deepseek` | `DEEPSEEK_API_KEY` | `deepseek-chat` |
+| Cheaper Inference | `cheaper-inference` | `CHEAPER_INFERENCE_API_KEY` | `gpt-5.4-mini` |
+| FreeAI | `freeai` | `FREEAI_API_KEY` | `auto/chat:free` |
 | OpenAI-compatible / local | `openai-compat` | `PAPER_BOY_API_KEY` | (pass `--model`) |
+
+Use `--provider cheaper-inference` or `--provider freeai` to select a gateway for
+standalone enrichment. These two presets use fixed endpoints. Set the matching
+key variable above or pass `--api-key`. Shared keys, saved keys and inherited base
+URLs are ignored. A different `--base-url` is rejected. Set `--model` to override
+the preset, or specify the model alongside its provider in the same config file
+or environment.
+
+Cheaper Inference charges for the default model. FreeAI
+selects a backend for each request, and [some providers may train on inputs](https://www.freeai.com/privacy).
+Check that you can share the abstracts and full text before sending them.
 
 The `openai-compat` provider points at any OpenAI-compatible `--base-url`, which covers
 Groq, Together, Ollama, vLLM, and Gemini's compatibility endpoint:
